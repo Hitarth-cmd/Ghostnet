@@ -94,7 +94,10 @@ export default function DashboardPage() {
     protectedAreas: true,
     riskZones: true,
     ecologicalAlerts: true,
+    alertVectors: true,
   });
+
+  const [alertVectorsFC, setAlertVectorsFC] = useState<FeatureCollection>(EMPTY_FC);
 
   const refreshAll = useCallback(async () => {
     try {
@@ -108,6 +111,7 @@ export default function DashboardPage() {
         crFC,
         shFC,
         alFC,
+        avFC,
         ecoList,
       ] = await Promise.all([
         api.listDetections(),
@@ -119,6 +123,7 @@ export default function DashboardPage() {
         api.mapCoralReefs().catch(() => EMPTY_FC),
         api.mapSpeciesHabitats().catch(() => EMPTY_FC),
         api.mapAlertsGeoJSON().catch(() => EMPTY_FC),
+        api.mapAlertVectorsGeoJSON().catch(() => EMPTY_FC),
         api.listEcologicalAlerts().catch(() => ({ total: 0, alerts: [] })),
       ]);
 
@@ -131,6 +136,7 @@ export default function DashboardPage() {
       setCoralReefsFC(crFC);
       setSpeciesHabitatsFC(shFC);
       setAlertsFC(alFC);
+      setAlertVectorsFC(avFC);
       setEcologicalAlerts(ecoList.alerts);
       setLoadError(null);
     } catch (e: any) {
@@ -140,6 +146,16 @@ export default function DashboardPage() {
       );
     }
   }, []);
+
+  const handleRecalculateThreats = useCallback(async () => {
+    try {
+      await api.recalculateAlerts();
+      await refreshAll();
+    } catch (err: any) {
+      console.error("Threat recalculation failed:", err);
+    }
+  }, [refreshAll]);
+
 
   useEffect(() => {
     refreshAll();
@@ -270,7 +286,9 @@ export default function DashboardPage() {
             coralReefs: coralReefsFC,
             speciesHabitats: speciesHabitatsFC,
             ecologicalAlerts: alertsFC,
+            alertVectors: alertVectorsFC,
           }}
+
           onSelectDetection={setSelectedId}
           onSelectAlert={(alertId) => {
             const al = ecologicalAlerts.find((a) => a.id === alertId);
@@ -471,8 +489,10 @@ export default function DashboardPage() {
             alerts={ecologicalAlerts}
             onSelectAlert={handleSelectAlertFromTicker}
             onOpenResponderPortal={() => setIsResponderPortalOpen(true)}
+            onRecalculate={handleRecalculateThreats}
             theme={theme}
           />
+
         </div>
       </div>
 

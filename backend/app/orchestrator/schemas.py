@@ -13,3 +13,6 @@ class AnalysisResult(BaseModel):
     risk: dict
     priority: dict
     report: ReportOut
+    alerts: list[dict] = []
+    threat_summary: dict = {}
+

@@ -23,7 +23,12 @@ const LAYERS: LayerItem[] = [
   { key: "protectedAreas", label: "Marine Protected Areas", badge: "WDPA", color: "bg-emerald-400" },
   { key: "riskZones", label: "High Risk Polygons", badge: "Risk Agent", color: "bg-rose-500" },
   { key: "ecologicalAlerts", label: "Ecological Alert Pins", badge: "Live Threat", color: "bg-orange-500" },
+  { key: "alertVectors", label: "Collision Intercept Lines", badge: "Live ETA", color: "bg-rose-500" },
 ];
+
+
+
+
 
 export default function LayerToggle({ visibleLayers, onToggle, onOpenDataSources, theme = "light" }: LayerToggleProps) {
   const isLight = theme === "light";

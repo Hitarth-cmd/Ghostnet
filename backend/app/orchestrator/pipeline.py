@@ -146,6 +146,8 @@ def analyze_detection(db: Session, detection_id: str) -> AnalysisResult:
             longitude=detection.longitude,
             confidence=detection.confidence,
             drift_horizons=drift_horizons_for_alerts,
+            object_class=detection.object_class or "ghost_net",
+            area_m2=detection.area_m2 or 25.0,
         )
         db.query(EcologicalAlert).filter(EcologicalAlert.detection_id == detection.id).delete()
         for a in alert_records:
@@ -163,6 +165,11 @@ def analyze_detection(db: Session, detection_id: str) -> AnalysisResult:
                 distance_km=a["distance_km"],
                 estimated_impact_hours=a["estimated_impact_hours"],
                 impact_point_geometry=a["impact_point_geometry"],
+                origin_geometry=a.get("origin_geometry", {}),
+                threat_score=a.get("threat_score", 0.0),
+                drift_heading_deg=a.get("drift_heading_deg", 0.0),
+                drift_speed_knots=a.get("drift_speed_knots", 0.0),
+                threat_factors=a.get("threat_factors", {}),
                 recommended_action=a["recommended_action"],
                 source_citation=a["source_citation"],
             ))
@@ -209,6 +216,14 @@ def analyze_detection(db: Session, detection_id: str) -> AnalysisResult:
     db.commit()
     logger.info("[DATABASE] id=%s persisted trajectories/risk/alerts/report", detection.external_id)
 
+    threat_summary = {
+        "total_alerts": len(alert_records),
+        "max_threat_score": max([a.get("threat_score", 0.0) for a in alert_records], default=0.0),
+        "critical_count": sum(1 for a in alert_records if a.get("severity") == "CRITICAL"),
+        "high_count": sum(1 for a in alert_records if a.get("severity") == "HIGH"),
+        "species_at_risk": sorted(list({s for a in alert_records for s in a.get("species_at_risk", [])})),
+    }
+
     return AnalysisResult(
         detection_id=detection.external_id,
         drift=drift_result,
@@ -216,4 +231,7 @@ def analyze_detection(db: Session, detection_id: str) -> AnalysisResult:
         risk=risk_result.model_dump(mode="json"),
         priority=priority_result.model_dump(mode="json"),
         report=report,
+        alerts=alert_records,
+        threat_summary=threat_summary,
     )
+

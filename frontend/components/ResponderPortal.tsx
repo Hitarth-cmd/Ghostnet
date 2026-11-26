@@ -509,6 +509,27 @@ export default function ResponderPortal({
 
               <div className="ml-auto flex items-center gap-2">
                 <button
+                  onClick={async () => {
+                    setLoadingData(true);
+                    try {
+                      await api.recalculateAlerts();
+                      await fetchPortalData();
+                      onIncidentUpdated();
+                    } catch (e: any) {
+                      alert("Recalculation error: " + e.message);
+                    } finally {
+                      setLoadingData(false);
+                    }
+                  }}
+                  disabled={loadingData}
+                  className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
+                    isLight ? "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 shadow-sm" : "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                  }`}
+                  title="Recalculate dynamic threat indices across all detections"
+                >
+                  ⚡ Recalculate Dynamic Threats
+                </button>
+                <button
                   onClick={fetchPortalData}
                   disabled={loadingData}
                   className={`rounded-md border px-2.5 py-1 text-xs transition ${
@@ -519,6 +540,7 @@ export default function ResponderPortal({
                 </button>
               </div>
             </div>
+
 
             {/* Tab Views */}
             <div className={`flex-1 overflow-y-auto p-6 ${isLight ? "bg-slate-50/70" : "bg-transparent"}`}>
@@ -817,6 +839,11 @@ export default function ResponderPortal({
                                 >
                                   {alert.severity}
                                 </span>
+                                {alert.threat_score !== undefined && (
+                                  <span className="rounded bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 text-[10px] font-mono font-bold text-rose-500">
+                                    THREAT INDEX: {alert.threat_score.toFixed(0)}/100
+                                  </span>
+                                )}
                                 <span className={`font-bold ${isLight ? "text-slate-900" : "text-slate-100"}`}>{alert.headline}</span>
                                 <span className={`rounded border px-2 py-0.5 text-[10px] uppercase font-medium ${
                                   isLight
@@ -833,10 +860,14 @@ export default function ResponderPortal({
                                 <span>Area: <strong className={isLight ? "text-slate-800" : "text-slate-200"}>{alert.region_name}</strong></span>
                                 <span>Distance: <strong className={isLight ? "text-slate-800" : "text-slate-200"}>{alert.distance_km.toFixed(1)} km</strong></span>
                                 <span>Impact ETA: <strong className={isLight ? "text-slate-800" : "text-slate-200"}>{alert.estimated_impact_hours.toFixed(1)} hrs</strong></span>
+                                {alert.drift_speed_knots !== undefined && (
+                                  <span>Drift Hydrodynamics: <strong className="font-mono text-sky-500">{alert.drift_speed_knots.toFixed(2)} kts @ {alert.drift_heading_deg?.toFixed(0)}°</strong></span>
+                                )}
                                 {alert.species_at_risk.length > 0 && (
                                   <span>Species at risk: <strong className={isLight ? "text-rose-700 font-semibold" : "text-rose-300"}>{alert.species_at_risk.join(", ")}</strong></span>
                                 )}
                               </div>
+
 
                               <div className={`pt-1 text-[11px] font-medium ${isLight ? "text-emerald-700" : "text-emerald-400"}`}>
                                 <strong>Recommended Action:</strong> {alert.recommended_action}

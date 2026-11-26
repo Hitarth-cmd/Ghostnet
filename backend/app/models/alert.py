@@ -39,6 +39,12 @@ class EcologicalAlert(Base):
     distance_km: Mapped[float] = mapped_column(Float, default=0.0)
     estimated_impact_hours: Mapped[float] = mapped_column(Float, default=0.0)
     impact_point_geometry: Mapped[dict] = mapped_column(JSON, default=dict)
+    origin_geometry: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    threat_score: Mapped[float] = mapped_column(Float, default=0.0)
+    drift_heading_deg: Mapped[float] = mapped_column(Float, default=0.0)
+    drift_speed_knots: Mapped[float] = mapped_column(Float, default=0.0)
+    threat_factors: Mapped[dict] = mapped_column(JSON, default=dict)
 
     recommended_action: Mapped[str] = mapped_column(Text, default="")
     source_citation: Mapped[str] = mapped_column(String, default="")
@@ -60,12 +66,18 @@ class EcologicalAlert(Base):
             "details": self.details,
             "region_name": self.region_name,
             "feature_type": self.feature_type,
-            "species_at_risk": self.species_at_risk,
+            "species_at_risk": self.species_at_risk or [],
             "distance_km": self.distance_km,
             "estimated_impact_hours": self.estimated_impact_hours,
-            "impact_point_geometry": self.impact_point_geometry,
+            "impact_point_geometry": self.impact_point_geometry or {},
+            "origin_geometry": self.origin_geometry or {},
+            "threat_score": round(self.threat_score or 0.0, 1),
+            "drift_heading_deg": round(self.drift_heading_deg or 0.0, 1),
+            "drift_speed_knots": round(self.drift_speed_knots or 0.0, 2),
+            "threat_factors": self.threat_factors or {},
             "recommended_action": self.recommended_action,
             "source_citation": self.source_citation,
             "created_at": self.created_at.isoformat() if self.created_at else "",
             "updated_at": self.updated_at.isoformat() if self.updated_at else "",
         }
+

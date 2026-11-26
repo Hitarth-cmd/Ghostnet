@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AnalysisResult, Detection, SatellitePreviewResponse } from "@/types";
+import type { AnalysisResult, Detection, EcologicalAlert, SatellitePreviewResponse } from "@/types";
 import { api } from "@/lib/api";
 
 const RISK_COLORS: Record<string, string> = {
@@ -38,15 +38,17 @@ export default function DetectionPanel({
 }: DetectionPanelProps) {
   const isLight = theme === "light";
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [alerts, setAlerts] = useState<EcologicalAlert[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<SatellitePreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewTab, setPreviewTab] = useState<"overlay" | "mask" | "rgb">("overlay");
 
-  // When detection changes, reset or load initial report and satellite preview
+  // When detection changes, reset or load initial report, satellite preview, and dynamic alerts
   useEffect(() => {
     setAnalysis(null);
+    setAlerts([]);
     setError(null);
     if (!detection?.external_id) {
       setPreview(null);
@@ -60,7 +62,13 @@ export default function DetectionPanel({
         setPreview(null);
       })
       .finally(() => setPreviewLoading(false));
+
+    // Fetch dynamic ecological alerts for this detection
+    api.listEcologicalAlerts({ detection_id: detection.external_id })
+      .then((res) => setAlerts(res.alerts || []))
+      .catch(() => setAlerts([]));
   }, [detection?.external_id]);
+
 
   if (!detection) {
     return (
@@ -88,8 +96,12 @@ export default function DetectionPanel({
     try {
       const result = await api.analyzeSync(detection.external_id);
       setAnalysis(result);
+      if (result.alerts && result.alerts.length > 0) {
+        setAlerts(result.alerts);
+      }
       onAnalyzed();
     } catch (e: any) {
+
       setError(e.message || "Multi-agent pipeline failed");
     } finally {
       setLoading(false);
@@ -357,6 +369,99 @@ export default function DetectionPanel({
             {error}
           </div>
         )}
+
+        {/* Live Dynamic Ecological Threat Alerts */}
+        {alerts.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className={`text-xs font-bold uppercase tracking-wider ${isLight ? "text-rose-700" : "text-rose-400"}`}>
+                🚨 Dynamic Ecological Threats ({alerts.length})
+              </span>
+              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-rose-500/10 text-rose-500 border border-rose-500/20">
+                Live Hydrodynamic Model
+              </span>
+            </div>
+
+            {alerts.map((al) => (
+              <div
+                key={al.id}
+                className={`rounded-xl border p-3.5 transition ${
+                  al.severity === "CRITICAL"
+                    ? isLight
+                      ? "border-rose-300 bg-rose-50/70 shadow-sm"
+                      : "border-rose-500/40 bg-rose-950/20"
+                    : isLight
+                    ? "border-orange-200 bg-orange-50/60"
+                    : "border-orange-500/30 bg-orange-950/20"
+                }`}
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[9px] font-extrabold uppercase ${
+                          al.severity === "CRITICAL"
+                            ? "bg-rose-600 text-white"
+                            : "bg-orange-500 text-white"
+                        }`}
+                      >
+                        {al.severity}
+                      </span>
+                      <span className={`font-bold text-xs ${isLight ? "text-slate-900" : "text-slate-100"}`}>
+                        {al.region_name}
+                      </span>
+                    </div>
+                    <div className={`mt-0.5 text-[11px] font-medium ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                      {al.feature_type.replaceAll("_", " ")}
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-400">
+                      {al.threat_score ? `${al.threat_score.toFixed(0)}/100` : "HIGH"}
+                    </span>
+                    <div className="text-[10px] text-slate-500 font-medium">Threat Index</div>
+                  </div>
+                </div>
+
+                <div className={`mt-2.5 grid grid-cols-2 gap-2 text-[11px] rounded-lg p-2 border ${
+                  isLight ? "bg-white/80 border-slate-200" : "bg-slate-900/60 border-slate-800"
+                }`}>
+                  <div>
+                    <span className="text-[10px] uppercase text-slate-400">Boundary Distance:</span>
+                    <div className="font-semibold text-slate-800 dark:text-slate-200">{al.distance_km.toFixed(1)} km</div>
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase text-slate-400">Drift Arrival:</span>
+                    <div className="font-semibold text-rose-600 dark:text-rose-400">~{al.estimated_impact_hours.toFixed(1)} hrs</div>
+                  </div>
+                  {al.drift_speed_knots !== undefined && (
+                    <div className="col-span-2 pt-1 border-t border-slate-200 dark:border-slate-800 flex justify-between">
+                      <span className="text-[10px] text-slate-500">Hydrodynamic Drift:</span>
+                      <span className="font-mono font-medium text-slate-700 dark:text-slate-300">
+                        {al.drift_speed_knots.toFixed(2)} kts @ {al.drift_heading_deg?.toFixed(0)}°
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {al.species_at_risk && al.species_at_risk.length > 0 && (
+                  <div className="mt-2 text-[10px]">
+                    <span className="font-semibold text-rose-600 dark:text-rose-400">Species at Risk: </span>
+                    <span className="text-slate-600 dark:text-slate-300">{al.species_at_risk.join(", ")}</span>
+                  </div>
+                )}
+
+                {al.recommended_action && (
+                  <div className="mt-2 text-[10px] italic border-t pt-1.5 text-slate-600 dark:text-slate-300">
+                    <strong>Action:</strong> {al.recommended_action}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
 
         {/* Multi-Agent Results */}
         {analysis && (

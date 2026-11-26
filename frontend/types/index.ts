@@ -150,10 +150,28 @@ export interface EcologicalAlert {
   distance_km: number;
   estimated_impact_hours: number;
   impact_point_geometry: any;
+  origin_geometry?: any;
+  threat_score?: number;
+  drift_heading_deg?: number;
+  drift_speed_knots?: number;
+  threat_factors?: Record<string, any>;
   recommended_action: string;
   source_citation: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface EcologicalAlertSummary {
+  total_active: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  avg_threat_score: number;
+  max_threat_score: number;
+  fastest_eta_hours: number;
+  species_at_risk: string[];
+  top_threats: EcologicalAlert[];
 }
 
 export interface FeatureCollection {
@@ -163,6 +181,7 @@ export interface FeatureCollection {
 }
 
 export interface DataSourceItem {
+
   id: string;
   endpoint?: string;
   source: string;

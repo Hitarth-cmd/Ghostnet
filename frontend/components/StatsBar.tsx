@@ -21,6 +21,7 @@ export default function StatsBar({
     (d) => d.confidence < 0.70 && (d.incident_status === "unverified" || d.status === "unverified")
   ).length;
   const activeAlerts = ecologicalAlerts.filter((a) => a.status === "active").length;
+  const criticalCount = ecologicalAlerts.filter((a) => a.status === "active" && a.severity === "CRITICAL").length;
 
   return (
     <div className="pointer-events-auto flex items-center gap-4 rounded-xl border border-sky-500/20 bg-slate-950/90 px-4 py-2 shadow-2xl backdrop-blur-md">
@@ -41,10 +42,15 @@ export default function StatsBar({
         </div>
 
         <div className="text-center">
-          <div className="text-base font-bold text-rose-400">{activeAlerts}</div>
-          <div className="text-[9px] font-semibold uppercase tracking-wider text-rose-300">Active Habitat Threats</div>
+          <div className="flex items-center justify-center gap-1.5 text-base font-bold text-rose-400">
+            {criticalCount > 0 && <span className="h-2 w-2 rounded-full bg-rose-500 animate-ping" />}
+            <span>{activeAlerts}</span>
+            {criticalCount > 0 && <span className="text-[10px] font-normal text-rose-300">({criticalCount} crit)</span>}
+          </div>
+          <div className="text-[9px] font-semibold uppercase tracking-wider text-rose-300">Habitat Threats</div>
         </div>
       </div>
+
 
       <div className="flex items-center gap-2">
         <button

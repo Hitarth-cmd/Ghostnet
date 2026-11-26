@@ -91,6 +91,23 @@ if not cur.fetchone():
     """)
     print("[CREATE] ecological_alerts")
 
+# --- Ecological alerts dynamic threat columns ---
+cur.execute("PRAGMA table_info(ecological_alerts)")
+existing_alert_cols = {row[1] for row in cur.fetchall()}
+
+dynamic_cols = {
+    "threat_score": "REAL DEFAULT 0.0",
+    "drift_heading_deg": "REAL DEFAULT 0.0",
+    "drift_speed_knots": "REAL DEFAULT 0.0",
+    "threat_factors": "TEXT DEFAULT '{}'",
+    "origin_geometry": "TEXT DEFAULT '{}'",
+}
+for col, defn in dynamic_cols.items():
+    if col not in existing_alert_cols:
+        cur.execute(f"ALTER TABLE ecological_alerts ADD COLUMN {col} {defn}")
+        print(f"  [ADD] ecological_alerts.{col}")
+
 conn.commit()
 conn.close()
 print("\nMigration complete!")
+

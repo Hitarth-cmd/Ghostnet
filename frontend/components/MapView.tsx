@@ -17,7 +17,9 @@ export interface MapLayers {
   coralReefs?: FeatureCollection | null;
   speciesHabitats?: FeatureCollection | null;
   ecologicalAlerts?: FeatureCollection | null;
+  alertVectors?: FeatureCollection | null;
 }
+
 
 export const BASEMAP_STYLES = {
   light: {
@@ -864,6 +866,31 @@ export default function MapView({
     }
 
     // 6. Ecological Threat Alert Impact Points
+    // 6. Alert Trajectory Intercept Vectors
+    if (!map.getSource("alert-vectors")) {
+      map.addSource("alert-vectors", {
+        type: "geojson",
+        data: (currentLayers.alertVectors || { type: "FeatureCollection", features: [] }) as any,
+      });
+      map.addLayer({
+        id: "alert-vectors-line",
+        type: "line",
+        source: "alert-vectors",
+        paint: {
+          "line-color": [
+            "match",
+            ["get", "severity"],
+            "CRITICAL", "#ef4444",
+            "HIGH", "#f97316",
+            "#38bdf8",
+          ],
+          "line-width": 2.5,
+          "line-dasharray": [3, 2],
+          "line-opacity": 0.85,
+        },
+      });
+    }
+
     if (!map.getSource("ecological-alerts")) {
       map.addSource("ecological-alerts", {
         type: "geojson",
@@ -874,7 +901,7 @@ export default function MapView({
         type: "circle",
         source: "ecological-alerts",
         paint: {
-          "circle-radius": 14,
+          "circle-radius": 16,
           "circle-color": [
             "match",
             ["get", "severity"],
@@ -882,7 +909,7 @@ export default function MapView({
             "HIGH", "#f97316",
             "#38bdf8",
           ],
-          "circle-opacity": 0.25,
+          "circle-opacity": 0.35,
         },
       });
       map.addLayer({
@@ -890,7 +917,7 @@ export default function MapView({
         type: "circle",
         source: "ecological-alerts",
         paint: {
-          "circle-radius": 7,
+          "circle-radius": 7.5,
           "circle-color": [
             "match",
             ["get", "severity"],
@@ -910,22 +937,36 @@ export default function MapView({
         if (onSelectAlert && p.id) {
           onSelectAlert(p.id);
         }
-        new maplibregl.Popup({ closeButton: true })
+        const threatScore = p.threat_score ? Number(p.threat_score).toFixed(0) : "N/A";
+        const driftSpeed = p.drift_speed_knots ? `${Number(p.drift_speed_knots).toFixed(1)} kts` : "";
+        const driftHeading = p.drift_heading_deg ? `@ ${Number(p.drift_heading_deg).toFixed(0)}°` : "";
+        const species = Array.isArray(p.species_at_risk) ? p.species_at_risk.join(", ") : (typeof p.species_at_risk === "string" ? p.species_at_risk : "");
+
+        new maplibregl.Popup({ closeButton: true, maxWidth: "300px" })
           .setLngLat((feature.geometry as any).coordinates)
           .setHTML(
-            `<div class="p-1 space-y-1">
-               <div class="text-[10px] font-bold uppercase tracking-wider text-rose-400">
-                 ⚠️ ECOLOGICAL THREAT [${p.severity}]
+            `<div class="p-1.5 space-y-1.5 text-left font-sans">
+               <div class="flex items-center justify-between border-b border-slate-700 pb-1">
+                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-rose-400">
+                   🚨 ${p.severity} THREAT
+                 </span>
+                 <span class="text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300 px-1.5 py-0.5 rounded">
+                   Index: ${threatScore}/100
+                 </span>
                </div>
-               <div class="text-xs font-semibold text-slate-100">${p.headline || p.region_name}</div>
-               <div class="text-[11px] text-slate-300">Target Area: <strong>${p.region_name}</strong></div>
-               <div class="text-[11px] text-slate-300">Distance: <strong>${Number(p.distance_km).toFixed(1)} km</strong></div>
-               <div class="text-[10px] text-slate-400 italic">Drift Arrival: ~${Number(p.estimated_impact_hours).toFixed(1)} hours</div>
+               <div class="text-xs font-bold text-slate-100">${p.headline || p.region_name}</div>
+               <div class="text-[11px] text-slate-300">Target Ecosystem: <strong>${p.region_name}</strong> (${(p.feature_type || "").replace("_", " ")})</div>
+               <div class="text-[11px] text-slate-300">Collision Perimeter: <strong>${Number(p.distance_km).toFixed(1)} km</strong></div>
+               <div class="text-[11px] text-rose-400 font-semibold">ETA to Impact: <strong>~${Number(p.estimated_impact_hours).toFixed(1)} hrs</strong></div>
+               ${driftSpeed ? `<div class="text-[10px] text-slate-400 font-mono">Drift Vector: ${driftSpeed} ${driftHeading}</div>` : ""}
+               ${species ? `<div class="text-[10px] text-slate-400 italic">Vulnerable Fauna: ${species}</div>` : ""}
+               ${p.recommended_action ? `<div class="text-[10px] text-emerald-300 border-t border-slate-800 pt-1"><strong>Protocol:</strong> ${p.recommended_action}</div>` : ""}
              </div>`
           )
           .addTo(map);
       });
     }
+
 
     // 7. Base Detections with status colors
     if (!map.getSource("detections")) {
@@ -1030,6 +1071,9 @@ export default function MapView({
     if (layers.ecologicalAlerts) {
       (map.getSource("ecological-alerts") as maplibregl.GeoJSONSource)?.setData(layers.ecologicalAlerts as any);
     }
+    if (layers.alertVectors) {
+      (map.getSource("alert-vectors") as maplibregl.GeoJSONSource)?.setData(layers.alertVectors as any);
+    }
   }, [layers]);
 
   // Center/Fly to coordinate if specified
@@ -1067,8 +1111,10 @@ export default function MapView({
     setVis("risk-zones-line", visibleLayers.riskZones);
     setVis("ecological-alerts-glow", visibleLayers.ecologicalAlerts ?? true);
     setVis("ecological-alerts-points", visibleLayers.ecologicalAlerts ?? true);
+    setVis("alert-vectors-line", visibleLayers.alertVectors ?? true);
     setVis("detections-circles", visibleLayers.detections ?? true);
   }, [visibleLayers]);
+
 
   return (
     <div className="relative h-full w-full overflow-hidden">

@@ -4,7 +4,9 @@ import type {
   Detection,
   DetectionListResponse,
   EcologicalAlert,
+  EcologicalAlertSummary,
   FeatureCollection,
+
   IncidentHistoryResponse,
   ResponderAlertsResponse,
   User,
@@ -111,13 +113,15 @@ export const api = {
     request<IncidentHistoryResponse>(`/api/v1/users/incidents/${detectionId}/history`),
 
   // Ecological Alerts
-  listEcologicalAlerts: (params?: { status?: string; severity?: string }): Promise<{ total: number; alerts: EcologicalAlert[] }> => {
+  listEcologicalAlerts: (params?: { status?: string; severity?: string; detection_id?: string }): Promise<{ total: number; alerts: EcologicalAlert[] }> => {
     const query = new URLSearchParams();
     if (params?.status) query.set("status", params.status);
     if (params?.severity) query.set("severity", params.severity);
+    if (params?.detection_id) query.set("detection_id", params.detection_id);
     const qs = query.toString() ? `?${query.toString()}` : "";
     return request<{ total: number; alerts: EcologicalAlert[] }>(`/api/v1/alerts${qs}`);
   },
+
 
   getActiveEcologicalAlerts: (): Promise<{
     total_active: number;
@@ -134,6 +138,22 @@ export const api = {
 
   mapAlertsGeoJSON: (): Promise<FeatureCollection> =>
     request<FeatureCollection>("/api/v1/alerts/map/geojson"),
+
+  mapAlertVectorsGeoJSON: (): Promise<FeatureCollection> =>
+    request<FeatureCollection>("/api/v1/alerts/map/vectors-geojson"),
+
+  getAlertsSummary: (): Promise<EcologicalAlertSummary> =>
+    request<EcologicalAlertSummary>("/api/v1/alerts/summary"),
+
+  recalculateAlerts: (): Promise<{
+    status: string;
+    detections_processed: number;
+    alerts_generated: number;
+    active_alerts_count: number;
+    critical_count: number;
+    high_count: number;
+  }> => request("/api/v1/alerts/recalculate", { method: "POST" }),
+
 
   // Detections & Analysis
   listDetections: (status?: string): Promise<DetectionListResponse> => {

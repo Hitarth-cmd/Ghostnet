@@ -147,6 +147,11 @@ def map_layers() -> dict:
                 "source": "OceanGuard Ecological Alert Engine",
             },
             {
+                "id": "alert_vectors",
+                "endpoint": "/api/v1/alerts/map/vectors-geojson",
+                "source": "OceanGuard Dynamic Collision Trajectory Intercepts",
+            },
+            {
                 "id": "ocean_currents",
                 "endpoint": "/api/v1/map/currents",
                 "source": "Copernicus Marine Service (CMEMS) - Global Ocean Physics Analysis and Forecast",
@@ -154,6 +159,13 @@ def map_layers() -> dict:
             },
         ]
     }
+
+
+@router.get("/alert-vectors")
+def map_alert_vectors(db: Session = Depends(get_db)) -> dict:
+    from app.api.alerts import alerts_vectors_geojson
+    return alerts_vectors_geojson(db)
+
 
 
 @router.get("/currents")
